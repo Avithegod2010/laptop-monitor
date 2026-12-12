@@ -9,6 +9,22 @@ android {
     namespace = "io.github.avithegod.laptopmonitor"
     compileSdk = 35
 
+    // CI signing: when LM_KEYSTORE_FILE is set, debug builds are signed with the
+    // same stable key so each update installs over the previous one. Local builds
+    // and forks without the variable keep the default throwaway debug key.
+    val ciKeystore = System.getenv("LM_KEYSTORE_FILE")
+    signingConfigs {
+        if (ciKeystore != null) {
+            create("ci") {
+                storeFile = file(ciKeystore)
+                storePassword = System.getenv("LM_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("LM_KEY_ALIAS") ?: "androiddebugkey"
+                keyPassword = System.getenv("LM_KEY_PASSWORD")
+                    ?: System.getenv("LM_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     defaultConfig {
         applicationId = "io.github.avithegod.laptopmonitor"
         minSdk = 26
@@ -36,6 +52,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (ciKeystore != null) signingConfig = signingConfigs.getByName("ci")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(

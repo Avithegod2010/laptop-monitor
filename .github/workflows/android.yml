@@ -1,0 +1,52 @@
+name: android
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      LM_KEYSTORE_PASSWORD: ${{ secrets.LM_KEYSTORE_PASSWORD }}
+      LM_KEY_ALIAS: ${{ secrets.LM_KEY_ALIAS }}
+      LM_KEY_PASSWORD: ${{ secrets.LM_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Prepare signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.LM_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$GITHUB_WORKSPACE/ci-debug.jks"
+            echo "LM_KEYSTORE_FILE=$GITHUB_WORKSPACE/ci-debug.jks" >> "$GITHUB_ENV"
+            echo "signing with the repository key"
+          else
+            echo "no signing secret, falling back to the throwaway debug key"
+          fi
+
+      - name: Build debug APK
+        working-directory: android-app
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: laptop-monitor-debug
+          path: android-app/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$GITHUB_WORKSPACE/ci-debug.jks"
