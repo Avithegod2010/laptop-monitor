@@ -1,0 +1,29 @@
+{
+  "host": "0.0.0.0",
+  "port": 8765,
+  "auth_token": "REPLACE_WITH_RANDOM_TOKEN",
+  "action_pin": "REPLACE_WITH_PIN",
+  "ntfy_server": "https://ntfy.sh",
+  "ntfy_topic": "REPLACE_WITH_RANDOM_TOPIC",
+  "ntfy_token": null,
+  "heartbeat_url": null,
+  "sample_seconds": 60,
+  "history_hours": 48,
+  "watched_services": [
+    "sshd",
+    "W3SVC",
+    "com.docker.service",
+    "MySQL80",
+    "postgresql-x64-16"
+  ],
+  "watched_ports": [],
+  "thresholds": {
+    "battery_low_pct": 20,
+    "battery_critical_pct": 5,
+    "temp_high_c": 85,
+    "disk_low_gb": 10,
+    "reboot_pending_days": 7,
+    "cooldown_minutes": 30
+  },
+  "auto_shutdown_on_critical": false
+}

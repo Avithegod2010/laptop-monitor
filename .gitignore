@@ -1,0 +1,26 @@
+# Secrets and runtime state
+laptop-agent/config.json
+laptop-agent/*.log
+laptop-agent/*.db
+laptop-agent/*.out
+laptop-agent/*.err
+laptop-agent/*.status
+laptop-agent/boot-report.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.venv-*/
+
+# Android / Gradle
+android-app/.gradle/
+android-app/build/
+android-app/app/build/
+android-app/local.properties
+*.jks
+*.keystore
+
+# OS noise
+.DS_Store
+Thumbs.db

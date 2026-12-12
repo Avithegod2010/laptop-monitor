@@ -1,0 +1,76 @@
+version: 2.1
+
+# The Android job is expensive, so the smoke pipeline can be run on its own:
+#   circleci run trigger --param build_android=false
+parameters:
+  build_android:
+    type: boolean
+    default: true
+
+jobs:
+  smoke:
+    docker:
+      - image: cimg/base:current
+    steps:
+      - checkout
+      - run:
+          name: Environment
+          command: |
+            echo "branch $CIRCLE_BRANCH at $CIRCLE_SHA1"
+            python3 --version 2>/dev/null || python --version || true
+      - run:
+          name: Write a test artifact
+          command: |
+            mkdir -p artifacts
+            date -u +%FT%TZ > artifacts/smoke.txt
+            echo "pipeline wiring works" >> artifacts/smoke.txt
+      - store_artifacts:
+          path: artifacts
+
+  android:
+    docker:
+      - image: cimg/android:2026.11
+    resource_class: medium
+    working_directory: ~/project
+    steps:
+      - checkout
+      - when:
+          condition: << pipeline.parameters.build_android >>
+          steps:
+            - restore_cache:
+                keys:
+                  - gradle-{{ checksum "android-app/app/build.gradle.kts" }}
+                  - gradle-
+            - run:
+                name: Assemble debug APK
+                command: |
+                  cd android-app
+                  chmod +x gradlew
+                  ./gradlew :app:assembleDebug --no-daemon --stacktrace
+            - run:
+                name: Collect APKs
+                command: |
+                  mkdir -p ../artifacts
+                  find android-app/app/build/outputs -name '*.apk' -exec cp {} ../artifacts/ \;
+                  ls -lh ../artifacts
+            - store_artifacts:
+                path: artifacts
+            - save_cache:
+                key: gradle-{{ checksum "android-app/app/build.gradle.kts" }}
+                paths:
+                  - ~/.gradle/caches
+                  - ~/.gradle/wrapper
+      - unless:
+          condition: << pipeline.parameters.build_android >>
+          steps:
+            - run:
+                name: Skipped
+                command: echo "build_android=false, nothing to do"
+
+workflows:
+  ci:
+    jobs:
+      - smoke
+      - android:
+          requires:
+            - smoke
