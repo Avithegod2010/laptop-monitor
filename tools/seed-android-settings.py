@@ -88,6 +88,28 @@ def read_varint(blob: bytes, i: int) -> tuple[int, int]:
         shift += 7
 
 
+def lan_ip() -> str:
+    """Best-effort LAN address of this machine (no packets are sent)."""
+    import socket as _socket
+
+    probe = _socket.socket(_socket.AF_INET, _socket.SOCK_DGRAM)
+    try:
+        probe.connect(("8.8.8.8", 80))
+        return probe.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+    finally:
+        probe.close()
+
+
+def host_for_phone(config: dict) -> str:
+    """The address the phone must dial; the bind host is useless when it is 0.0.0.0."""
+    host = str(config.get("host", "") or "")
+    if host in ("", "0.0.0.0", "::", "127.0.0.1", "localhost"):
+        return lan_ip()
+    return host
+
+
 def run(args: list[str], stdin_text: str | None = None) -> str:
     result = subprocess.run(
         [ADB] + args,
@@ -103,7 +125,7 @@ def run(args: list[str], stdin_text: str | None = None) -> str:
 
 def main() -> int:
     config = json.loads(CONFIG.read_text(encoding="utf-8"))
-    base_url = f"http://{config.get('host', '192.168.1.20')}:{config.get('port', 8765)}"
+    base_url = f"http://{host_for_phone(config)}:{config.get('port', 8765)}"
     token = config["auth_token"]
     pin = str(config["action_pin"])
 
@@ -123,16 +145,8 @@ def main() -> int:
     run(["shell", "am", "force-stop", PKG])
     run(["shell", "run-as", PKG, "mkdir", "-p", "files/datastore"])
     encoded = base64.b64encode(blob).decode("ascii")
-    run(
-        [
-            "shell",
-            "run-as",
-            PKG,
-            "sh",
-            "-c",
-            f"echo {encoded} | base64 -d > {DATSTORE}",
-        ]
-    )
+    # One quoted command: otherwise the redirect runs outside run-as.
+    run(["shell", f"run-as {PKG} sh -c 'echo {encoded} | base64 -d > {DATSTORE}'"])
     size = run(["shell", "run-as", PKG, "stat", "-c", "%s", DATSTORE])
     print(f"wrote {size} bytes, {len(keys)} keys: {', '.join(keys)}")
     print(f"base_url {base_url}, token {len(token)} chars, pin {len(pin)} digits")
