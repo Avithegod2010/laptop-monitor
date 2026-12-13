@@ -6,6 +6,7 @@ import ctypes
 import json
 import os
 import platform
+import re
 import socket
 import subprocess
 import sys
@@ -16,6 +17,7 @@ import xml.etree.ElementTree as ET
 from typing import Any, Optional
 
 import psutil
+import requests
 
 try:  # Windows-only standard library module.
     import winreg  # type: ignore
@@ -258,11 +260,171 @@ def _temps_from_psutil() -> list[dict]:
     return result
 
 
-def temperatures() -> list[dict]:
+_LHM_TTL = 5.0
+_LHM_FAIL_TTL = 15.0
+_lhm_cache: dict[str, Any] = {"ts": 0.0, "value": None, "ok": False, "key": None}
+_lhm_lock = threading.Lock()
+_battery_temp_cache: dict[str, Any] = {"ts": 0.0, "value": None}
+_BATTERY_TEMP_TTL = 300.0
+_SENSOR_NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
+
+
+def _sensor_number(text: Any) -> Optional[float]:
+    """LHM reports values as strings such as "42.0 °C" or "1200 RPM"."""
+    match = _SENSOR_NUMBER.search(str(text or ""))
+    return float(match.group()) if match else None
+
+
+def _walk_lhm(node: dict, out: list[dict]) -> None:
+    sensor_id = str(node.get("SensorId") or "")
+    if sensor_id:
+        parts = [part for part in sensor_id.split("/") if part]
+        kind = parts[-2] if len(parts) >= 2 else ""
+        device = parts[0] if parts else ""
+        value = _sensor_number(node.get("Value"))
+        if kind and value is not None:
+            out.append({
+                "id": sensor_id,
+                "device": device,
+                "kind": kind,
+                "name": str(node.get("Text") or "").strip(),
+                "value": value,
+            })
+    for child in node.get("Children") or []:
+        if isinstance(child, dict):
+            _walk_lhm(child, out)
+
+
+def _summarize_sensors(raw: list[dict]) -> dict:
+    temps = [item for item in raw if item["kind"] == "temperature"]
+    fans = [item for item in raw if item["kind"] == "fan"]
+    powers = [item for item in raw if item["kind"] == "power"]
+
+    def first(pool: list[dict], wanted: tuple[str, ...]) -> Optional[dict]:
+        for needle in wanted:
+            for item in pool:
+                if needle in item["name"].lower():
+                    return item
+        return max(pool, key=lambda item: item["value"]) if pool else None
+
+    def on_device(devices: tuple[str, ...]) -> list[dict]:
+        return [
+            item for item in temps
+            if any(item["device"].startswith(prefix) for prefix in devices)
+        ]
+
+    cpu_pool = on_device(("intelcpu", "amdcpu", "cpu"))
+    gpu_pool = on_device(("gpu",))
+    battery_pool = on_device(("battery",))
+    disk_pool = on_device(("hdd", "nvme", "ssd"))
+
+    cpu = first(cpu_pool, ("package", "tctl", "tdie", "core max", "core average"))
+    gpu = first(gpu_pool, ("hot spot", "core", "gpu"))
+    battery = first(battery_pool, ("battery",))
+    cpu_power = first([item for item in powers if item["device"].startswith(("intelcpu", "amdcpu", "cpu"))],
+                      ("package", "cpu package"))
+    gpu_power = first([item for item in powers if item["device"].startswith("gpu")], ("package", "gpu"))
+
+    return {
+        "available": True,
+        "cpu_temp_c": round(cpu["value"], 1) if cpu else None,
+        "gpu_temp_c": round(gpu["value"], 1) if gpu else None,
+        "battery_temp_c": round(battery["value"], 1) if battery else None,
+        "cpu_power_w": round(cpu_power["value"], 1) if cpu_power else None,
+        "gpu_power_w": round(gpu_power["value"], 1) if gpu_power else None,
+        "fans": [
+            {"name": item["name"], "rpm": round(item["value"])}
+            for item in fans if item["value"] > 0
+        ],
+        "storage": [
+            {"name": item["name"], "celsius": round(item["value"], 1)} for item in disk_pool
+        ],
+    }
+
+
+def read_sensors(config: Optional[dict] = None) -> Optional[dict]:
+    """Summarised sensors from LibreHardwareMonitor's web server, or None."""
+    url = str((config or {}).get("lhm_url") or "").strip()
+    if not url:
+        return None
+    now = time.time()
+    with _lhm_lock:
+        cached = _lhm_cache["value"]
+        age = now - _lhm_cache["ts"]
+        ttl = _LHM_TTL if _lhm_cache["ok"] else _LHM_FAIL_TTL
+        if _lhm_cache["key"] == url and cached is not None and age < ttl:
+            return cached
+        if _lhm_cache["key"] == url and not _lhm_cache["ok"] and age < ttl:
+            return None
+    summary: Optional[dict] = None
+    try:
+        response = requests.get(url, timeout=2.5)
+        response.raise_for_status()
+        raw: list[dict] = []
+        _walk_lhm(response.json(), raw)
+        if raw:
+            summary = _summarize_sensors(raw)
+    except (requests.RequestException, ValueError):
+        summary = None
+    with _lhm_lock:
+        _lhm_cache.update({"ts": now, "value": summary, "ok": summary is not None, "key": url})
+    return summary
+
+
+def _battery_temperature_wmi() -> Optional[float]:
+    """Battery temperature from ACPI, if the firmware publishes it (tenths of K)."""
+    script = (
+        "$b = Get-CimInstance -Namespace root/wmi -ClassName BatteryStatus -ErrorAction SilentlyContinue | "
+        "Select-Object -First 1; if ($b -and $b.Temperature -gt 0) { $b.Temperature }"
+    )
+    output = _run_powershell(script, timeout=6)
+    if not output:
+        return None
+    try:
+        raw = float(output.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return None
+    if raw <= 0:
+        return None
+    celsius = raw / 10.0 - 273.15
+    if not -20.0 <= celsius <= 120.0:
+        return None
+    return round(celsius, 1)
+
+
+def battery_temperature(sensors: Optional[dict] = None) -> Optional[float]:
+    """Battery temperature from LHM, falling back to ACPI. None when unavailable."""
+    if sensors and sensors.get("battery_temp_c") is not None:
+        return float(sensors["battery_temp_c"])
+    now = time.time()
+    if now - _battery_temp_cache["ts"] < _BATTERY_TEMP_TTL:
+        return _battery_temp_cache["value"]
+    value = _battery_temperature_wmi()
+    _battery_temp_cache.update({"ts": now, "value": value})
+    return value
+
+
+def temperatures(config: Optional[dict] = None) -> list[dict]:
     now = time.time()
     if now - _temp_cache["ts"] < _TEMP_TTL:
         return _temp_cache["value"]
-    values = _temps_from_lhm() or _temps_from_psutil()
+    sensors = read_sensors(config)
+    if sensors:
+        values = [
+            {"name": name, "celsius": celsius}
+            for name, celsius in (
+                ("CPU", sensors.get("cpu_temp_c")),
+                ("GPU", sensors.get("gpu_temp_c")),
+                ("Battery", sensors.get("battery_temp_c")),
+            )
+            if celsius is not None
+        ]
+        values.extend(
+            {"name": item["name"], "celsius": item["celsius"]}
+            for item in sensors.get("storage", [])
+        )
+    else:
+        values = _temps_from_lhm() or _temps_from_psutil()
     _temp_cache["ts"] = now
     _temp_cache["value"] = values
     return values
@@ -363,6 +525,7 @@ def _network() -> dict:
 
 
 def gather_status(config: dict, refresh_probes: bool = False) -> dict:
+    sensors = read_sensors(config)
     battery_read = read_battery(force=refresh_probes)
     battery: dict[str, Any] = {"percent": None, "plugged": None, "seconds_left": None}
     if battery_read:
@@ -380,6 +543,9 @@ def gather_status(config: dict, refresh_probes: bool = False) -> dict:
     health = battery_health() if refresh_probes else _battery_cache["value"]
     if health:
         battery.update(health)
+    # Not every laptop exposes this; the app hides the row when it is None.
+    battery_temp = battery_temperature(sensors)
+    battery["temperature_c"] = battery_temp
 
     virtual = psutil.virtual_memory()
     swap = psutil.swap_memory()
@@ -428,7 +594,8 @@ def gather_status(config: dict, refresh_probes: bool = False) -> dict:
         "cpu": cpu,
         "memory": memory,
         "disks": disks,
-        "temperatures": temperatures() if refresh_probes else list(_temp_cache["value"]),
+        "temperatures": temperatures(config) if refresh_probes else list(_temp_cache["value"]),
+        "sensors": sensors or {"available": False},
         "network": _network(),
         "services": _service_status(config.get("watched_services", [])),
         "ports": _port_status(config.get("watched_ports", [])),

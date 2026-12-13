@@ -21,6 +21,13 @@ DEFAULTS: dict[str, Any] = {
     "ntfy_topic": None,
     "ntfy_token": None,
     "heartbeat_url": None,
+    "lhm_url": "http://127.0.0.1:8085/data.json",
+    "file_browser": {
+        "enabled": False,
+        "read_only": True,
+        "max_download_mb": 512,
+        "roots": [],
+    },
     "sample_seconds": 60,
     "history_hours": 48,
     "watched_services": [

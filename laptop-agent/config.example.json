@@ -7,6 +7,15 @@
   "ntfy_topic": "REPLACE_WITH_RANDOM_TOPIC",
   "ntfy_token": null,
   "heartbeat_url": null,
+  "lhm_url": "http://127.0.0.1:8085/data.json",
+  "file_browser": {
+    "enabled": false,
+    "read_only": true,
+    "max_download_mb": 512,
+    "roots": [
+      { "name": "E", "path": "E:\\" }
+    ]
+  },
   "sample_seconds": 60,
   "history_hours": 48,
   "watched_services": [

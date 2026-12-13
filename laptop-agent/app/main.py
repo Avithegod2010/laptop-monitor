@@ -11,9 +11,10 @@ from typing import Optional
 
 import requests
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from . import actions, alerts, config as config_mod, history, metrics
+from . import actions, alerts, config as config_mod, files, history, metrics
 
 log = logging.getLogger("laptop-monitor")
 audit = logging.getLogger("laptop-monitor.audit")
@@ -121,6 +122,39 @@ def create_app() -> FastAPI:
         _: None = Depends(require_token),
     ) -> dict:
         return {"hours": hours, "samples": history.query(hours)}
+
+    @app.get("/api/fs/roots")
+    def fs_roots(_: None = Depends(require_token)) -> dict:
+        return {"read_only": True, "roots": files.roots(app.state.config)}
+
+    @app.get("/api/fs/list")
+    def fs_list(
+        request: Request,
+        path: str = Query(min_length=1),
+        hidden: bool = False,
+        _: None = Depends(require_token),
+    ) -> dict:
+        try:
+            return files.list_dir(app.state.config, path, include_hidden=hidden)
+        except HTTPException as exc:
+            if exc.status_code in (401, 403):
+                audit.warning("fs denied path=%s ip=%s", path, _client_ip(request))
+            raise
+
+    @app.get("/api/fs/download")
+    def fs_download(
+        request: Request,
+        path: str = Query(min_length=1),
+        _: None = Depends(require_token),
+    ) -> FileResponse:
+        try:
+            target, media_type = files.download_target(app.state.config, path)
+        except HTTPException as exc:
+            if exc.status_code == 403:
+                audit.warning("fs denied path=%s ip=%s", path, _client_ip(request))
+            raise
+        audit.info("fs download path=%s ip=%s", path, _client_ip(request))
+        return FileResponse(target, media_type=media_type, filename=target.name)
 
     @app.post("/api/action")
     def run_action(
