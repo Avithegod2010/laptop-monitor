@@ -7,6 +7,7 @@ import json
 import os
 import platform
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -342,7 +343,86 @@ def _summarize_sensors(raw: list[dict]) -> dict:
     }
 
 
+_gpu_cache: dict[str, Any] = {"ts": 0.0, "value": None}
+_GPU_TTL = 5.0
+
+
+def read_nvidia_gpu() -> Optional[dict]:
+    """NVIDIA GPUs expose temperature and load without admin rights."""
+    now = time.time()
+    if now - _gpu_cache["ts"] < _GPU_TTL:
+        return _gpu_cache["value"]
+    exe = shutil.which("nvidia-smi") or r"C:\Windows\System32\nvidia-smi.exe"
+    value: Optional[dict] = None
+    if os.path.exists(exe):
+        query = "name,temperature.gpu,utilization.gpu,memory.used,memory.total,fan.speed"
+        try:
+            result = subprocess.run(
+                [exe, "--query-gpu=" + query, "--format=csv,noheader,nounits"],
+                capture_output=True,
+                text=True,
+                timeout=4,
+                creationflags=_no_window(),
+            )
+            line = (result.stdout or "").strip().splitlines()
+            if result.returncode == 0 and line:
+                parts = [part.strip() for part in line[0].split(",")]
+                if len(parts) >= 5:
+                    def as_number(text: str) -> Optional[float]:
+                        try:
+                            return float(text)
+                        except (TypeError, ValueError):
+                            return None
+
+                    value = {
+                        "name": parts[0],
+                        "temp_c": as_number(parts[1]),
+                        "util_pct": as_number(parts[2]),
+                        "mem_used_mb": as_number(parts[3]),
+                        "mem_total_mb": as_number(parts[4]),
+                        "fan_pct": as_number(parts[5]) if len(parts) > 5 else None,
+                    }
+        except (OSError, subprocess.SubprocessError):
+            value = None
+    _gpu_cache.update({"ts": now, "value": value})
+    return value
+
+
+def _with_gpu(summary: Optional[dict], gpu: Optional[dict]) -> Optional[dict]:
+    if not gpu or not gpu.get("temp_c"):
+        return summary
+    if summary is None:
+        return {
+            "available": True,
+            "cpu_temp_c": None,
+            "gpu_temp_c": gpu["temp_c"],
+            "battery_temp_c": None,
+            "cpu_power_w": None,
+            "gpu_power_w": None,
+            "gpu_name": gpu.get("name"),
+            "gpu_util_pct": gpu.get("util_pct"),
+            "gpu_mem_used_mb": gpu.get("mem_used_mb"),
+            "gpu_mem_total_mb": gpu.get("mem_total_mb"),
+            "fans": [],
+            "storage": [],
+        }
+    if not summary.get("gpu_temp_c"):
+        summary["gpu_temp_c"] = gpu["temp_c"]
+    summary["gpu_name"] = gpu.get("name")
+    summary["gpu_util_pct"] = gpu.get("util_pct")
+    summary["gpu_mem_used_mb"] = gpu.get("mem_used_mb")
+    summary["gpu_mem_total_mb"] = gpu.get("mem_total_mb")
+    if gpu.get("fan_pct") is not None and not summary.get("fans"):
+        summary["fans"] = [{"name": "GPU", "rpm": round(gpu["fan_pct"])}]
+    return summary
+
+
 def read_sensors(config: Optional[dict] = None) -> Optional[dict]:
+    """Summarised sensors from LibreHardwareMonitor, with NVIDIA as a fallback."""
+    return _with_gpu(_read_lhm(config), read_nvidia_gpu())
+
+
+def _read_lhm(config: Optional[dict] = None) -> Optional[dict]:
     """Summarised sensors from LibreHardwareMonitor's web server, or None."""
     url = str((config or {}).get("lhm_url") or "").strip()
     if not url:
