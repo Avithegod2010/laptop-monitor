@@ -41,6 +41,10 @@ Open **Settings**:
 - **Refresh:** on open, on resume, every 10 minutes while open, and on demand.
 - **Actions:** sleep, reboot, shutdown and service restarts, each behind a
   confirmation dialog and the action PIN.
+- **Files:** a read-only browser for the folders the collector shares — tap a
+  folder to open it, tap a file to save it to Downloads.
+- **Sensors:** CPU/GPU/battery temperatures, fan speeds and package power when
+  the collector can read them.
 - **Alarms:** delivered by the ntfy app, not by this app.
 
 ## Themes and haptics

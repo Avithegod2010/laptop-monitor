@@ -73,6 +73,9 @@ X-Auth-Token: <auth_token>
 | GET | `/api/status` | Full current status |
 | GET | `/api/history` | Samples for the last `hours` (default 24) |
 | POST | `/api/action` | `shutdown`, `reboot`, `sleep`, `restart_service` |
+| GET | `/api/fs/roots` | Shared folders and their free space |
+| GET | `/api/fs/list?path=` | Directory listing (read-only) |
+| GET | `/api/fs/download?path=` | File download, capped by `max_download_mb` |
 
 Action body:
 
@@ -94,6 +97,12 @@ Only services listed in `watched_services` can be restarted.
 - `heartbeat_url` — optional dead-man's-switch ping URL.
 - `sample_seconds` — how often history is recorded and alarms evaluated.
 - `ntfy_server` / `ntfy_token` — self-hosted ntfy or an access token on ntfy.sh.
+- `lhm_url` — LibreHardwareMonitor's JSON feed
+  (`http://127.0.0.1:8085/data.json`); empty disables it. NVIDIA GPUs fall back
+  to `nvidia-smi`, so GPU temperature works without LHM.
+- `file_browser` — `enabled`, `read_only`, `max_download_mb` and `roots`
+  (`[{"name": "E", "path": "E:\\\\"}]`). Read-only is enforced by having no write
+  endpoints at all.
 
 ## Notes
 
