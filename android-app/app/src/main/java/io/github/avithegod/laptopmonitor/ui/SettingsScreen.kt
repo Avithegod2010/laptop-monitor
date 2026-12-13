@@ -175,7 +175,7 @@ fun SettingsScreen(
 
         item {
             Text(
-                "Laptop Monitor 1.0.1 · Local network only",
+                "Laptop Monitor 1.1.0 · Local network only",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

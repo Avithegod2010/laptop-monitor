@@ -58,6 +58,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import io.github.avithegod.laptopmonitor.data.Sensors
+import java.util.Locale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -153,6 +155,10 @@ fun DashboardScreen(
                     subtitle = status.os ?: "",
                 )
             }
+        }
+
+        if (status.sensors.available) {
+            item { SensorsCard(status.sensors) }
         }
 
         if (status.disks.isNotEmpty()) {
@@ -439,6 +445,55 @@ private fun HealthBadge(health: Double?) {
             .background(color.copy(alpha = 0.12f))
             .padding(horizontal = 8.dp, vertical = 4.dp),
     )
+}
+
+@Composable
+private fun SensorsCard(sensors: Sensors) {
+    val rows = buildList {
+        sensors.cpuTempC?.let { add("CPU" to it.roundToInt().toString() + " °C") }
+        sensors.gpuTempC?.let { add("GPU" to it.roundToInt().toString() + " °C") }
+        sensors.batteryTempC?.let { add("Battery" to it.roundToInt().toString() + " °C") }
+        sensors.cpuPowerW?.let { add("CPU power" to String.format(Locale.US, "%.1f W", it)) }
+        sensors.gpuPowerW?.let { add("GPU power" to String.format(Locale.US, "%.1f W", it)) }
+        sensors.fans.forEach { fan -> add(fan.name to fan.rpm.toString() + " rpm") }
+    }
+    if (rows.isEmpty()) return
+    Card(
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                "Sensors",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                "Live from LibreHardwareMonitor",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(4.dp))
+            rows.forEach { (label, value) ->
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        value,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable

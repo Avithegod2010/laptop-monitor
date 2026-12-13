@@ -6,9 +6,13 @@ import androidx.lifecycle.viewModelScope
 import io.github.avithegod.laptopmonitor.data.ApiClient
 import io.github.avithegod.laptopmonitor.data.ApiException
 import io.github.avithegod.laptopmonitor.data.AppSettings
+import io.github.avithegod.laptopmonitor.data.FileDownloads
+import io.github.avithegod.laptopmonitor.data.FsEntry
+import io.github.avithegod.laptopmonitor.data.FsRoot
 import io.github.avithegod.laptopmonitor.data.HistorySample
 import io.github.avithegod.laptopmonitor.data.SettingsStore
 import io.github.avithegod.laptopmonitor.data.StatusResponse
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +22,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -32,6 +37,14 @@ data class MonitorUiState(
     val actionInProgress: String? = null,
     val message: String? = null,
     val settingsLoaded: Boolean = false,
+    val fsRoots: List<FsRoot> = emptyList(),
+    val fsPath: String? = null,
+    val fsParent: String? = null,
+    val fsEntries: List<FsEntry> = emptyList(),
+    val fsLoading: Boolean = false,
+    val fsTruncated: Boolean = false,
+    val fsError: String? = null,
+    val fsDownloading: String? = null,
 )
 
 class MonitorViewModel(application: Application) : AndroidViewModel(application) {
@@ -179,6 +192,90 @@ class MonitorViewModel(application: Application) : AndroidViewModel(application)
 
     fun clearMessage() {
         _state.update { it.copy(message = null) }
+    }
+
+    // ---------------------------------------------------------------- files
+
+    fun loadFiles(refresh: Boolean = false) {
+        val current = settings
+        if (current.baseUrl.isBlank() || current.token.isBlank()) {
+            _state.update { it.copy(fsError = "Add the laptop's URL and token in Settings.") }
+            return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(fsLoading = true, fsError = null) }
+            runCatching { ApiClient(current.baseUrl, current.token).fsRoots() }.fold(
+                onSuccess = { response ->
+                    val known = _state.value.fsPath
+                    _state.update { it.copy(fsRoots = response.roots) }
+                    val target = if (!refresh && known != null) {
+                        known
+                    } else {
+                        response.roots.firstOrNull()?.path
+                    }
+                    if (target != null) {
+                        openPath(target)
+                    } else {
+                        _state.update {
+                            it.copy(fsLoading = false, fsError = "No folders are shared on the laptop.")
+                        }
+                    }
+                },
+                onFailure = { error ->
+                    _state.update { it.copy(fsLoading = false, fsError = friendly(error)) }
+                },
+            )
+        }
+    }
+
+    fun openPath(path: String) {
+        val current = settings
+        if (current.baseUrl.isBlank()) return
+        viewModelScope.launch {
+            _state.update { it.copy(fsLoading = true, fsError = null, fsPath = path) }
+            runCatching { ApiClient(current.baseUrl, current.token).fsList(path) }.fold(
+                onSuccess = { listing ->
+                    _state.update {
+                        it.copy(
+                            fsLoading = false,
+                            fsPath = listing.path,
+                            fsParent = listing.parent,
+                            fsEntries = listing.entries,
+                            fsTruncated = listing.truncated,
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _state.update { it.copy(fsLoading = false, fsError = friendly(error)) }
+                },
+            )
+        }
+    }
+
+    fun openParent() {
+        _state.value.fsParent?.let(::openPath)
+    }
+
+    fun download(entry: FsEntry) {
+        val current = settings
+        if (current.baseUrl.isBlank()) return
+        viewModelScope.launch {
+            _state.update { it.copy(fsDownloading = entry.name) }
+            val outcome = runCatching {
+                withContext(Dispatchers.IO) {
+                    val api = ApiClient(current.baseUrl, current.token)
+                    FileDownloads.save(getApplication(), entry.name) { sink ->
+                        api.downloadTo(entry.path, sink)
+                    }
+                }
+            }
+            _state.update {
+                it.copy(
+                    fsDownloading = null,
+                    message = outcome.fold({ text -> text }, { error -> friendly(error) }),
+                )
+            }
+        }
     }
 
     private fun friendly(error: Throwable): String = when (error) {

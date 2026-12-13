@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -88,6 +89,17 @@ private fun MonitorScaffold(state: MonitorUiState, viewModel: MonitorViewModel) 
                     colors = navItemColors(),
                 )
                 NavigationBarItem(
+                    selected = screen == Screen.Files,
+                    onClick = {
+                        haptics?.tick()
+                        screen = Screen.Files
+                        viewModel.loadFiles()
+                    },
+                    icon = { Icon(Icons.Filled.Folder, contentDescription = null) },
+                    label = { Text("Files") },
+                    colors = navItemColors(),
+                )
+                NavigationBarItem(
                     selected = screen == Screen.Settings,
                     onClick = {
                         haptics?.tick()
@@ -118,6 +130,14 @@ private fun MonitorScaffold(state: MonitorUiState, viewModel: MonitorViewModel) 
                             viewModel.performAction(action, target)
                         },
                     )
+                    Screen.Files -> FilesScreen(
+                        state = state,
+                        onOpen = { viewModel.openPath(it) },
+                        onUp = { viewModel.openParent() },
+                        onRoot = { viewModel.openPath(it) },
+                        onDownload = { viewModel.download(it) },
+                        onRefresh = { viewModel.loadFiles(refresh = true) },
+                    )
                     Screen.Settings -> SettingsScreen(
                         state = state,
                         onSave = { viewModel.saveSettings(it) },
@@ -142,4 +162,4 @@ private fun navItemColors(): NavigationBarItemColors = NavigationBarItemDefaults
     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
 )
 
-private enum class Screen { Dashboard, Settings }
+private enum class Screen { Dashboard, Files, Settings }

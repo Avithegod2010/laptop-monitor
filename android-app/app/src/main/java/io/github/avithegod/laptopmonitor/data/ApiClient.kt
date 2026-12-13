@@ -53,6 +53,38 @@ class ApiClient(baseUrl: String, private val token: String) {
     suspend fun history(hours: Int = 24): HistoryResponse =
         json.decodeFromString(getText("/api/history?hours=$hours"))
 
+    suspend fun fsRoots(): FsRootsResponse =
+        json.decodeFromString(getText("/api/fs/roots"))
+
+    suspend fun fsList(path: String, hidden: Boolean = false): FsListing {
+        val url = (root + "/api/fs/list").toHttpUrlOrNull()
+            ?: throw IOException("invalid server URL")
+        val target = url.newBuilder()
+            .addQueryParameter("path", path)
+            .addQueryParameter("hidden", hidden.toString())
+            .build()
+        return json.decodeFromString(getText(target.toString()))
+    }
+
+    /** Streams a file into [sink]; callers own the sink. Blocking — call on IO. */
+    fun downloadTo(remotePath: String, sink: java.io.OutputStream) {
+            val url = (root + "/api/fs/download").toHttpUrlOrNull()
+                ?: throw IOException("invalid server URL")
+            val target = url.newBuilder().addQueryParameter("path", remotePath).build()
+            val call = Request.Builder()
+                .url(target)
+                .header("X-Auth-Token", token)
+                .build()
+            client.newCall(call).execute().use { response ->
+                val body = response.body ?: throw IOException("empty response")
+                if (!response.isSuccessful) {
+                    val detail = extractDetail(body.string()) ?: ("HTTP " + response.code)
+                    throw ApiException(response.code, detail)
+                }
+                body.byteStream().use { input -> input.copyTo(sink) }
+            }
+    }
+
     suspend fun action(action: String, target: String?, pin: String): ActionResult =
         withContext(Dispatchers.IO) {
             val payload = json.encodeToString(ActionRequest(action, target, pin))

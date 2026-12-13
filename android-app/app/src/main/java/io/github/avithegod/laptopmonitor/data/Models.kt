@@ -11,6 +11,31 @@ data class Battery(
     @SerialName("design_capacity_mwh") val designCapacityMwh: Long? = null,
     @SerialName("full_charge_capacity_mwh") val fullChargeCapacityMwh: Long? = null,
     @SerialName("health_percent") val healthPercent: Double? = null,
+    @SerialName("temperature_c") val temperatureC: Double? = null,
+)
+
+@Serializable
+data class Fan(
+    val name: String = "",
+    val rpm: Int = 0,
+)
+
+@Serializable
+data class StorageTemp(
+    val name: String = "",
+    val celsius: Double = 0.0,
+)
+
+@Serializable
+data class Sensors(
+    val available: Boolean = false,
+    @SerialName("cpu_temp_c") val cpuTempC: Double? = null,
+    @SerialName("gpu_temp_c") val gpuTempC: Double? = null,
+    @SerialName("battery_temp_c") val batteryTempC: Double? = null,
+    @SerialName("cpu_power_w") val cpuPowerW: Double? = null,
+    @SerialName("gpu_power_w") val gpuPowerW: Double? = null,
+    val fans: List<Fan> = emptyList(),
+    val storage: List<StorageTemp> = emptyList(),
 )
 
 @Serializable
@@ -85,11 +110,44 @@ data class StatusResponse(
     val memory: Memory = Memory(),
     val disks: List<Disk> = emptyList(),
     val temperatures: List<Temperature> = emptyList(),
+    val sensors: Sensors = Sensors(),
     val network: Network = Network(),
     val services: List<ServiceInfo> = emptyList(),
     val ports: List<PortCheck> = emptyList(),
     @SerialName("pending_reboot") val pendingReboot: Boolean = false,
     @SerialName("active_alerts") val activeAlerts: List<String> = emptyList(),
+)
+
+@Serializable
+data class FsRoot(
+    val name: String = "",
+    val path: String = "",
+    @SerialName("free_gb") val freeGb: Double = 0.0,
+    @SerialName("total_gb") val totalGb: Double = 0.0,
+)
+
+@Serializable
+data class FsRootsResponse(
+    @SerialName("read_only") val readOnly: Boolean = true,
+    val roots: List<FsRoot> = emptyList(),
+)
+
+@Serializable
+data class FsEntry(
+    val name: String = "",
+    val path: String = "",
+    @SerialName("is_dir") val isDir: Boolean = false,
+    val size: Long = 0,
+    val modified: Long = 0,
+)
+
+@Serializable
+data class FsListing(
+    val path: String = "",
+    val parent: String? = null,
+    val root: String? = null,
+    val entries: List<FsEntry> = emptyList(),
+    val truncated: Boolean = false,
 )
 
 @Serializable
