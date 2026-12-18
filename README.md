@@ -97,7 +97,10 @@ rename or delete endpoint at all. Downloads are audited in `audit.log`.
 
 ## Security model
 
-- The collector is **LAN-only by design** — do not port-forward it.
+- Run the collector only on a **trusted private network**. The default connection
+  uses unencrypted HTTP: the token and any action PIN sent by the app are not
+  protected in transit. Do not port-forward the collector or expose it on
+  shared, guest, or public Wi-Fi.
 - Reads require `X-Auth-Token`; power and service actions additionally require
   the PIN, rate-limited after five failures and written to an audit log.
 - Only services listed in `watched_services` can be restarted.
