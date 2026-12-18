@@ -1,7 +1,8 @@
-# Laptop Monitor
+# Orbit (Laptop Monitor)
 
-Turn a spare Windows laptop into a monitored home server, and watch it from your
-phone over the local network.
+Check a Windows laptop’s battery, CPU load and free disk space from your Android phone. A Python collector runs on the laptop; the Android dashboard reads it over your trusted local network.
+
+**[Set up the collector and Android app](#quick-start)** · [Build the app in CI](#building-in-ci) · [Read the security model](#security-model)
 
 - **`laptop-agent/`** — a small Python collector: battery, CPU, RAM, disks,
   temperatures, network throughput, services and uptime, plus 48 h of history,
