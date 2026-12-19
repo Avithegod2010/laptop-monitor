@@ -44,9 +44,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.avithegod.laptopmonitor.data.AppSettings
+import io.github.avithegod.laptopmonitor.R
 
 @Composable
 fun SettingsScreen(
@@ -72,19 +74,19 @@ fun SettingsScreen(
         item {
             Column {
                 Text(
-                    "SETTINGS",
+                    stringResource(R.string.settings_eyebrow),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     letterSpacing = 1.6.sp,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Make it yours",
+                    stringResource(R.string.settings_heading),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    "Connection, appearance and alerts",
+                    stringResource(R.string.settings_summary),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -104,14 +106,14 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Text(
-                        "Connection",
+                        stringResource(R.string.settings_connection),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                     OutlinedTextField(
                         value = baseUrl,
                         onValueChange = { baseUrl = it },
-                        label = { Text("Server URL") },
+                        label = { Text(stringResource(R.string.settings_server_url)) },
                         placeholder = { Text("http://192.168.1.20:8765") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
@@ -120,7 +122,7 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = token,
                         onValueChange = { token = it },
-                        label = { Text("Auth token") },
+                        label = { Text(stringResource(R.string.settings_auth_token)) },
                         singleLine = true,
                         visualTransformation = if (showToken) {
                             VisualTransformation.None
@@ -129,7 +131,7 @@ fun SettingsScreen(
                         },
                         trailingIcon = {
                             TextButton(onClick = { showToken = !showToken }) {
-                                Text(if (showToken) "Hide" else "Show")
+                                Text(stringResource(if (showToken) R.string.settings_hide else R.string.settings_show))
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -137,7 +139,7 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = pin,
                         onValueChange = { pin = it.filter(Char::isDigit).take(8) },
-                        label = { Text("Action PIN") },
+                        label = { Text(stringResource(R.string.settings_action_pin)) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -151,7 +153,7 @@ fun SettingsScreen(
                             },
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("Save")
+                            Text(stringResource(R.string.settings_save))
                         }
                         Button(
                             onClick = {
@@ -160,7 +162,7 @@ fun SettingsScreen(
                             },
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("Save & test")
+                            Text(stringResource(R.string.settings_save_test))
                         }
                     }
                 }
@@ -204,33 +206,33 @@ private fun AppearanceCard(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
-                "Appearance",
+                stringResource(R.string.settings_appearance),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
 
             Text(
-                "Mode",
+                stringResource(R.string.settings_mode),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ModeChip("System", settings.themeMode == "system") {
+                ModeChip(stringResource(R.string.settings_system), settings.themeMode == "system") {
                     haptics?.tick()
                     onMode("system")
                 }
-                ModeChip("Light", settings.themeMode == "light") {
+                ModeChip(stringResource(R.string.settings_light), settings.themeMode == "light") {
                     haptics?.tick()
                     onMode("light")
                 }
-                ModeChip("Dark", settings.themeMode == "dark") {
+                ModeChip(stringResource(R.string.settings_dark), settings.themeMode == "dark") {
                     haptics?.tick()
                     onMode("dark")
                 }
             }
 
             Text(
-                "Theme",
+                stringResource(R.string.settings_theme),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -261,12 +263,12 @@ private fun AppearanceCard(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
-                        "Haptics",
+                        stringResource(R.string.settings_haptics),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        "Feedback on taps, refresh and confirmations.",
+                        stringResource(R.string.settings_haptics_summary),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -311,7 +313,7 @@ private fun SecurityCard(appLockEnabled: Boolean, onAppLock: (Boolean) -> Unit) 
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                "Security",
+                stringResource(R.string.settings_security),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -321,7 +323,7 @@ private fun SecurityCard(appLockEnabled: Boolean, onAppLock: (Boolean) -> Unit) 
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
-                        "App lock",
+                        stringResource(R.string.settings_app_lock),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -367,7 +369,7 @@ private fun NotificationsCard() {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                "Notifications",
+                stringResource(R.string.settings_notifications),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -399,7 +401,7 @@ private fun StatusCard(state: MonitorUiState) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                "Current status",
+                stringResource(R.string.settings_status),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )

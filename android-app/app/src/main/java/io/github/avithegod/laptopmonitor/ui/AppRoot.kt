@@ -29,10 +29,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.avithegod.laptopmonitor.R
 
 @Composable
 fun AppRoot(viewModel: MonitorViewModel) {
@@ -85,7 +87,7 @@ private fun MonitorScaffold(state: MonitorUiState, viewModel: MonitorViewModel) 
                         screen = Screen.Dashboard
                     },
                     icon = { Icon(Icons.Filled.Dashboard, contentDescription = null) },
-                    label = { Text("Status") },
+                    label = { Text(stringResource(R.string.nav_status)) },
                     colors = navItemColors(),
                 )
                 NavigationBarItem(
@@ -96,7 +98,7 @@ private fun MonitorScaffold(state: MonitorUiState, viewModel: MonitorViewModel) 
                         viewModel.loadFiles()
                     },
                     icon = { Icon(Icons.Filled.Folder, contentDescription = null) },
-                    label = { Text("Files") },
+                    label = { Text(stringResource(R.string.nav_files)) },
                     colors = navItemColors(),
                 )
                 NavigationBarItem(
@@ -106,7 +108,7 @@ private fun MonitorScaffold(state: MonitorUiState, viewModel: MonitorViewModel) 
                         screen = Screen.Settings
                     },
                     icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-                    label = { Text("Settings") },
+                    label = { Text(stringResource(R.string.nav_settings)) },
                     colors = navItemColors(),
                 )
             }
