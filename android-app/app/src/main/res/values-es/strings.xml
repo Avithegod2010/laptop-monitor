@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_status">Estado</string>
+    <string name="nav_files">Archivos</string>
+    <string name="nav_settings">Ajustes</string>
+    <string name="settings_eyebrow">AJUSTES</string>
+    <string name="settings_heading">Personaliza la app</string>
+    <string name="settings_summary">Conexión, apariencia y alertas</string>
+    <string name="settings_connection">Conexión</string>
+    <string name="settings_server_url">URL del servidor</string>
+    <string name="settings_auth_token">Token de autenticación</string>
+    <string name="settings_action_pin">PIN para acciones</string>
+    <string name="settings_save">Guardar</string>
+    <string name="settings_save_test">Guardar y probar</string>
+    <string name="settings_appearance">Apariencia</string>
+    <string name="settings_mode">Modo</string>
+    <string name="settings_theme">Tema</string>
+    <string name="settings_haptics">Vibración</string>
+    <string name="settings_haptics_summary">Vibración al tocar, actualizar y confirmar.</string>
+    <string name="settings_security">Seguridad</string>
+    <string name="settings_notifications">Notificaciones</string>
+    <string name="settings_status">Estado actual</string>
+    <string name="settings_app_lock">Bloqueo de la app</string>
+    <string name="settings_show">Mostrar</string>
+    <string name="settings_hide">Ocultar</string>
+    <string name="settings_system">Sistema</string>
+    <string name="settings_light">Claro</string>
+    <string name="settings_dark">Oscuro</string>
+</resources>
